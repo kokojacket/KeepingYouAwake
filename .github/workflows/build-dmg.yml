@@ -2,7 +2,7 @@ name: Build DMG
 
 on:
   push:
-    branches: [closed-lid]
+    branches: [main]
   workflow_dispatch:
 
 permissions:
