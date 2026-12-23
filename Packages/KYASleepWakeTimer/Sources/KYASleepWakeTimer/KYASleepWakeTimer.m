@@ -47,7 +47,10 @@ NSTimeInterval const KYASleepWakeTimeIntervalIndefinite = 0;
 
 - (void)dealloc
 {
-    [self invalidate];
+    // Don't call -invalidate here, because it creates weak references to self.
+    // The closed lid sleep inhibitor cleans up after itself.
+    _caffeinateTask.terminationHandler = nil;
+    [_caffeinateTask terminate];
 }
 
 #pragma mark - Scheduling
