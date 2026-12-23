@@ -1,0 +1,72 @@
+name: Build DMG
+
+on:
+  push:
+    branches: [closed-lid]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Run tests
+        run: |
+          xcodebuild test \
+            -workspace KeepingYouAwake.xcworkspace \
+            -scheme KeepingYouAwake \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            -disableAutomaticPackageResolution \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= OTHER_CODE_SIGN_FLAGS=
+
+  dmg:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      # The "KeepingYouAwake" scheme doesn't include Sparkle. The "(Direct)" scheme
+      # would replace this build with the official release on the next update.
+      - name: Build app
+        run: |
+          xcodebuild build \
+            -workspace KeepingYouAwake.xcworkspace \
+            -scheme KeepingYouAwake \
+            -configuration Release \
+            -destination 'generic/platform=macOS' \
+            -derivedDataPath build \
+            -disableAutomaticPackageResolution \
+            -onlyUsePackageVersionsFromResolvedFile \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= OTHER_CODE_SIGN_FLAGS=
+
+      - name: Verify app
+        run: |
+          app=build/Build/Products/Release/KeepingYouAwake.app
+          codesign --verify --deep --strict --verbose=2 "$app"
+          codesign -d --entitlements - "$app" | tee /dev/stderr | grep -q com.apple.security.app-sandbox
+          lipo "$app/Contents/MacOS/KeepingYouAwake" -verify_arch arm64 x86_64
+
+      - name: Create DMG
+        run: |
+          mkdir dmg
+          ditto build/Build/Products/Release/KeepingYouAwake.app dmg/KeepingYouAwake.app
+          ln -s /Applications dmg/Applications
+          hdiutil create -volname KeepingYouAwake -srcfolder dmg -format UDZO KeepingYouAwake.dmg
+          hdiutil verify KeepingYouAwake.dmg
+          shasum -a 256 KeepingYouAwake.dmg
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: KeepingYouAwake-dmg
+          path: KeepingYouAwake.dmg
+          if-no-files-found: error

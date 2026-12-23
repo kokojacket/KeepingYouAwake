@@ -4,6 +4,7 @@
 
 ### v1.6.9
 
+- added an advanced setting to keep a MacBook awake when its lid is closed _(only in this fork, disabled by default)_
 - raised minimum deployment target to macOS 12 _(sadly, this is an external requirement by Apple's Xcode developer tools)_
 
 ### v1.6.8 (2025-09-12)

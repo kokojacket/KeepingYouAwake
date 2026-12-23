@@ -18,7 +18,9 @@ The app is a small wrapper around Apple's `caffeinate` command line utility. All
 
 ### Does it work on a MacBook with a closed lid?
 
-No. Because of _(sensible)_ macOS limitations and out of thermal considerations, KeepingYouAwake will only prevent sleep on desktop Macs and portable Macs with an open lid.
+Yes, but only in this fork and only if you enable "Keep awake when the lid is closed" in the *Advanced* settings. The setting is disabled by default and applies while KeepingYouAwake is activated.
+
+A closed MacBook that stays awake can get hot and drains its battery, so don't put it into a bag. If the app crashes or is force-quit while the setting is in effect, the Mac won't sleep with a closed lid until the app is launched again or the Mac is restarted.
 
 ## Is this dangerous?
 

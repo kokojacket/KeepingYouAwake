@@ -1376,6 +1376,23 @@
         }
       }
     },
+    "Keep awake when the lid is closed" : {
+      "comment" : "Keep awake when the lid is closed",
+      "localizations" : {
+        "zh" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "合上盖子时仍保持唤醒"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "闔上螢幕時仍保持喚醒"
+          }
+        }
+      }
+    },
     "OK" : {
       "comment" : "OK",
       "localizations" : {

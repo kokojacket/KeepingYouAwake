@@ -7,6 +7,7 @@
 //
 
 #import <KYASleepWakeTimer/KYASleepWakeTimer.h>
+#import <KYASleepWakeTimer/KYAClosedLidSleepInhibitor.h>
 #import <KYACommon/KYACommon.h>
 
 NSTimeInterval const KYASleepWakeTimeIntervalIndefinite = 0;
@@ -15,6 +16,7 @@ NSTimeInterval const KYASleepWakeTimeIntervalIndefinite = 0;
 @property (copy, nonatomic, readwrite) NSDate *fireDate;
 @property (nonatomic, readwrite) NSTimeInterval scheduledTimeInterval;
 @property (nonatomic) NSTask *caffeinateTask;
+@property (nonatomic) KYAClosedLidSleepInhibitor *closedLidSleepInhibitor;
 @property (nonatomic) os_log_t log;
 @end
 
@@ -33,9 +35,12 @@ NSTimeInterval const KYASleepWakeTimeIntervalIndefinite = 0;
                              queue:nil
                         usingBlock:^(NSNotification *note) {
             [weakSelf invalidate];
+            [weakSelf.closedLidSleepInhibitor deactivate];
         }];
         
         self.log = KYALogCreateWithCategory("SleepWakeTimer");
+        
+        [self configureClosedLidSleepInhibitor];
     }
     return self;
 }
@@ -90,6 +95,37 @@ NSTimeInterval const KYASleepWakeTimeIntervalIndefinite = 0;
     return NO;
 }
 
+#pragma mark - Closed Lid Sleep
+
+- (void)configureClosedLidSleepInhibitor
+{
+    self.closedLidSleepInhibitor = [KYAClosedLidSleepInhibitor new];
+    
+    // Clean up in case the app didn't quit properly the last time
+    if([NSUserDefaults.standardUserDefaults kya_isPreventClosedLidSleepEnabled])
+    {
+        [self.closedLidSleepInhibitor reset];
+    }
+    
+    // Apply changes to the setting while the timer is already scheduled
+    [NSNotificationCenter.defaultCenter addObserver:self
+                                           selector:@selector(updateClosedLidSleepInhibitor)
+                                               name:NSUserDefaultsDidChangeNotification
+                                             object:nil];
+}
+
+- (void)updateClosedLidSleepInhibitor
+{
+    if([self isScheduled] && [NSUserDefaults.standardUserDefaults kya_isPreventClosedLidSleepEnabled])
+    {
+        [self.closedLidSleepInhibitor activate];
+    }
+    else
+    {
+        [self.closedLidSleepInhibitor deactivate];
+    }
+}
+
 #pragma mark - Caffeinate Task Handling
 
 - (void)spawnCaffeinateTaskForTimeInterval:(NSTimeInterval)timeInterval
@@ -123,6 +159,8 @@ NSTimeInterval const KYASleepWakeTimeIntervalIndefinite = 0;
         [weakSelf terminateWithForce:NO];
     };
     [self didChangeValueForKey:@"scheduled"];
+    
+    [self updateClosedLidSleepInhibitor];
 }
 
 - (void)terminateCaffeinateTask
@@ -140,6 +178,13 @@ NSTimeInterval const KYASleepWakeTimeIntervalIndefinite = 0;
     self.scheduledTimeInterval = KYASleepWakeTimeIntervalIndefinite;
     self.fireDate = nil;
     [self didChangeValueForKey:@"scheduled"];
+    
+    // Wait a moment, because the timer could be re-scheduled with another duration.
+    // A Mac with a closed lid would otherwise immediately go to sleep in between.
+    AutoWeak weakTimer = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        [weakTimer updateClosedLidSleepInhibitor];
+    });
 
     if(self.completionBlock)
     {
